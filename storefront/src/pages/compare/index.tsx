@@ -159,7 +159,6 @@ const CompareColumn = ({
 }
 
 export function ComparePage({ deps }: ComparePageProps = {}): JSX.Element {
-  const config = deps ?? getDefaultDeps()
   const { ids, remove, clear } = useCompare(deps?.store)
   const [loaded, setLoaded] = useState<Record<string, CompareProductView>>({})
   const [error, setError] = useState(false)
@@ -174,6 +173,16 @@ export function ComparePage({ deps }: ComparePageProps = {}): JSX.Element {
 
     if (!needed.length) {
       setError(false)
+      return
+    }
+
+    // Region and the store client are only needed once there are ids to fetch.
+    // An empty list, including server rendering and a fresh browser, has none.
+    let config: ComparePageDeps
+    try {
+      config = deps ?? getDefaultDeps()
+    } catch {
+      setError(true)
       return
     }
 

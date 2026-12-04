@@ -16,6 +16,8 @@ describe("CompareButton", () => {
   })
 
   it("shows the Compare label and the not-added state when the id is not in the list", () => {
+    // localStorage is empty here: no compare list and no region id.
+    // The button must render without either.
     render(<CompareButton productId="prod_1" />)
 
     const button = getButton()

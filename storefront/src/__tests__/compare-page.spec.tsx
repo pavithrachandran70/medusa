@@ -4,7 +4,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { COMPARE_STORAGE_KEY } from "../lib/compare/constants"
-import { createCompareStore } from "../lib/compare/compare-store"
+import { compareStore, createCompareStore } from "../lib/compare/compare-store"
 import { CompareProductView } from "../lib/compare/fetch-compare-products"
 import { ComparePage } from "../pages/compare/index"
 
@@ -67,6 +67,37 @@ const setup = (
 const columns = () => screen.queryAllByRole("article")
 
 describe("ComparePage", () => {
+  it("shows the empty state without a region when nothing is injected", () => {
+    window.localStorage.clear()
+    compareStore.clear()
+    const getItem = jest.spyOn(Storage.prototype, "getItem")
+
+    expect(() => render(<ComparePage />)).not.toThrow()
+
+    expect(screen.getByText(/no products selected/i)).toBeInTheDocument()
+    expect(columns()).toHaveLength(0)
+    expect(screen.queryByRole("button", { name: /clear all/i })).toBeNull()
+    expect(getItem.mock.calls.some((call) => call[0] === "region_id")).toBe(
+      false
+    )
+    getItem.mockRestore()
+  })
+
+  it("shows a load error instead of crashing when ids exist and no region is stored", async () => {
+    window.localStorage.clear()
+    compareStore.clear()
+    compareStore.add("prod_1")
+
+    expect(() => render(<ComparePage />)).not.toThrow()
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /could not load the comparison/i
+    )
+    expect(columns()).toHaveLength(0)
+    expect(compareStore.getIds()).toEqual(["prod_1"])
+    compareStore.clear()
+  })
+
   it("shows the empty state and no columns for an empty list", () => {
     const { deps, fetchProducts } = setup([], {})
 
