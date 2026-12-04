@@ -165,6 +165,8 @@ export function ComparePage({ deps }: ComparePageProps = {}): JSX.Element {
   const [attempt, setAttempt] = useState(0)
   const loadedRef = useRef(loaded)
   loadedRef.current = loaded
+  const depsRef = useRef(deps)
+  depsRef.current = deps
 
   useEffect(() => {
     const needed = ids.filter((id) => {
@@ -176,18 +178,23 @@ export function ComparePage({ deps }: ComparePageProps = {}): JSX.Element {
       return
     }
 
-    // Region and the store client are only needed once there are ids to fetch.
-    // An empty list, including server rendering and a fresh browser, has none.
-    let config: ComparePageDeps
-    try {
-      config = deps ?? getDefaultDeps()
-    } catch {
-      setError(true)
-      return
-    }
-
     let cancelled = false
     setError(false)
+
+    // Region lookup runs only when there are ids to fetch, and only here.
+    // The component body and the empty state never call it.
+    let config: ComparePageDeps
+    try {
+      config = depsRef.current ?? getDefaultDeps()
+    } catch {
+      if (!cancelled) {
+        setError(true)
+      }
+
+      return () => {
+        cancelled = true
+      }
+    }
 
     const fetchProducts = config.fetchProducts ?? fetchCompareProducts
 

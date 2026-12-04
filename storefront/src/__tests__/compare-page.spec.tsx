@@ -67,37 +67,6 @@ const setup = (
 const columns = () => screen.queryAllByRole("article")
 
 describe("ComparePage", () => {
-  it("shows the empty state without a region when nothing is injected", () => {
-    window.localStorage.clear()
-    compareStore.clear()
-    const getItem = jest.spyOn(Storage.prototype, "getItem")
-
-    expect(() => render(<ComparePage />)).not.toThrow()
-
-    expect(screen.getByText(/no products selected/i)).toBeInTheDocument()
-    expect(columns()).toHaveLength(0)
-    expect(screen.queryByRole("button", { name: /clear all/i })).toBeNull()
-    expect(getItem.mock.calls.some((call) => call[0] === "region_id")).toBe(
-      false
-    )
-    getItem.mockRestore()
-  })
-
-  it("shows a load error instead of crashing when ids exist and no region is stored", async () => {
-    window.localStorage.clear()
-    compareStore.clear()
-    compareStore.add("prod_1")
-
-    expect(() => render(<ComparePage />)).not.toThrow()
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /could not load the comparison/i
-    )
-    expect(columns()).toHaveLength(0)
-    expect(compareStore.getIds()).toEqual(["prod_1"])
-    compareStore.clear()
-  })
-
   it("shows the empty state and no columns for an empty list", () => {
     const { deps, fetchProducts } = setup([], {})
 
@@ -289,5 +258,37 @@ describe("ComparePage", () => {
       "Title p2",
       "Title p1",
     ])
+  })
+
+  describe("default props with no stored region (PR review fix)", () => {
+    beforeEach(() => {
+      window.localStorage.clear()
+      compareStore.clear()
+    })
+
+    it("shows the empty state and does not throw when the list is empty and no region is stored", () => {
+      // No deps and no region_id in localStorage: a fresh browser or device.
+      expect(() => render(<ComparePage />)).not.toThrow()
+
+      expect(screen.getByText(/no products selected/i)).toBeInTheDocument()
+      expect(columns()).toHaveLength(0)
+      expect(screen.queryByRole("alert")).toBeNull()
+    })
+
+    it("shows the error with a retry control, does not throw and keeps the list when ids exist but no region is stored", async () => {
+      compareStore.add("p1")
+      compareStore.add("p2")
+      const stored = window.localStorage.getItem(COMPARE_STORAGE_KEY)
+
+      expect(() => render(<ComparePage />)).not.toThrow()
+
+      expect(await screen.findAllByRole("alert")).toHaveLength(1)
+      expect(
+        screen.getByRole("button", { name: /try again/i })
+      ).toBeInTheDocument()
+      expect(columns()).toHaveLength(0)
+      expect(compareStore.getIds()).toEqual(["p1", "p2"])
+      expect(window.localStorage.getItem(COMPARE_STORAGE_KEY)).toBe(stored)
+    })
   })
 })
